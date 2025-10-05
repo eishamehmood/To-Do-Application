@@ -1,0 +1,101 @@
+﻿@page "/edit-todo/{id:int}"
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<h1 class="text-center">Edit To-Do</h1>
+
+<div class="card mx-auto shadow" style="max-width: 500px; border-radius: 10px; padding: 20px;">
+    <div class="card-body">
+        <EditForm Model="@todo" OnValidSubmit="HandleValidSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="form-group">
+                <label for="title" class="form-label">Title</label>
+                <InputText id="title" class="form-control" @bind-Value="todo.Title" />
+            </div>
+
+            <div class="form-group">
+                <label for="description" class="form-label">Description</label>
+                <InputTextArea id="description" class="form-control" @bind-Value="todo.Description" />
+            </div>
+
+            <div class="form-group">
+                <label for="status" class="form-label">Status</label>
+                <div class="form-check">
+                    <InputCheckbox id="status" class="form-check-input" @bind-Value="todo.IsCompleted" />
+                    <label class="form-check-label" for="status">
+                        Mark as Completed
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-success">Update To-Do</button>
+        </EditForm>
+
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <div class="alert alert-danger mt-3">@ErrorMessage</div>
+        }
+
+        @if (!string.IsNullOrEmpty(SuccessMessage))
+        {
+            <div class="alert alert-success mt-3">@SuccessMessage</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public int id { get; set; }
+    private TodoItem todo = new TodoItem();
+    private string ErrorMessage = string.Empty;
+    private string SuccessMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Console.WriteLine($"Fetching To-Do item with ID {id}...");
+            todo = await Http.GetFromJsonAsync<TodoItem>($"api/todos/{id}");
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "Failed to load the To-Do item. Please try again later.";
+            Console.WriteLine($"Error fetching To-Do: {ex.Message}");
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            Console.WriteLine("Sending update request...");
+
+            var response = await Http.PutAsJsonAsync($"api/todos/{id}", todo);
+
+            if (response.IsSuccessStatusCode)
+            {
+                SuccessMessage = "To-Do item updated successfully.";
+                Nav.NavigateTo("/todos");
+            }
+            else
+            {
+                ErrorMessage = "Failed to update the To-Do item. Please try again.";
+                Console.WriteLine($"Error updating To-Do: {response.StatusCode}");
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "An error occurred while updating the To-Do item.";
+            Console.WriteLine($"Exception: {ex.Message}");
+        }
+    }
+
+    public class TodoItem
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public bool IsCompleted { get; set; } = false;
+    }
+}

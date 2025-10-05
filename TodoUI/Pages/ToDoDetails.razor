@@ -1,0 +1,36 @@
+﻿@page "/details/{id:int}"
+@inject HttpClient Http
+
+<h1 class="text-center">To-Do Details</h1>
+
+@if (todo == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">@todo.Title</h5>
+            <p class="card-text">@todo.Description</p>
+            <a href="/todos" class="btn btn-secondary">Back to List</a>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int id { get; set; }
+    private TodoItem? todo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        todo = await Http.GetFromJsonAsync<TodoItem>($"api/todos/{id}");
+    }
+
+    public class TodoItem
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+    }
+}

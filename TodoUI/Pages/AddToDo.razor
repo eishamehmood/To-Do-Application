@@ -1,0 +1,82 @@
+﻿@page "/add-todo"
+@inject HttpClient Http
+@inject NavigationManager Nav
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+
+<h1 class="text-center">Add To-Do</h1>
+
+<div class="card mx-auto shadow" style="max-width: 500px; border-radius: 10px; padding: 20px;">
+    <div class="card-body">
+        <EditForm Model="todo" OnValidSubmit="HandleValidSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="form-group">
+                <label for="title">Title</label>
+                <InputText id="title" class="form-control" @bind-Value="todo.Title" required />
+            </div>
+
+            <div class="form-group">
+                <label for="description">Description</label>
+                <InputTextArea id="description" class="form-control" @bind-Value="todo.Description" required />
+            </div>
+
+
+            <button type="submit" class="btn btn-primary">Add To-Do</button>
+        </EditForm>
+
+        @if (!string.IsNullOrEmpty(SuccessMessage))
+        {
+            <div class="alert alert-success mt-3">@SuccessMessage</div>
+        }
+
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <div class="alert alert-danger mt-3">@ErrorMessage</div>
+        }
+    </div>
+</div>
+
+@code {
+    private TodoItem todo = new TodoItem();
+    private string SuccessMessage = string.Empty;
+    private string ErrorMessage = string.Empty;
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            var token = await LocalStorage.GetItemAsync<string>("jwtToken");
+
+            Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+           
+
+            var response = await Http.PostAsJsonAsync("api/todos", todo);
+
+            if (response.IsSuccessStatusCode)
+            {
+                SuccessMessage = "To-Do added successfully!";
+                ErrorMessage = string.Empty;
+                Nav.NavigateTo("/todos");
+            }
+            else
+            {
+                ErrorMessage = "Failed to add To-Do. Please try again.";
+                SuccessMessage = string.Empty;
+                Console.WriteLine(await response.Content.ReadAsStringAsync());
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "An error occurred while adding the To-Do.";
+            SuccessMessage = string.Empty;
+            Console.WriteLine($"Exception: {ex.Message}");
+        }
+    }
+
+    public class TodoItem
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+    }
+}

@@ -1,0 +1,93 @@
+﻿@page "/login"
+@inject HttpClient Http
+@inject NavigationManager Nav
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+<h1 class="text-center">Login</h1>
+
+<div class="card mx-auto shadow" style="max-width: 500px; border-radius: 10px; padding: 20px;">
+    <div class="card-body">
+        <EditForm Model="@loginModel" OnValidSubmit="HandleValidSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+
+            <div class="form-group">
+                <label for="email" class="form-label">UserName: </label>
+                <InputText id="email" class="form-control" @bind-Value="loginModel.Username" required />
+            </div>
+            <div class="form-group">
+                <label for="email" class="form-label">Email address</label>
+                <InputText id="email" class="form-control" @bind-Value="loginModel.Email" required />
+            </div>
+            <div class="form-group">
+                <label for="password" class="form-label">Password</label>
+                <InputText id="password" type="password" class="form-control" @bind-Value="loginModel.Password" required />
+            </div>
+
+            <button type="submit" class="btn btn-primary">Login</button>
+        </EditForm>
+
+        <div class="text-center mt-3">
+            <p>Don't have an account? <a href="javascript:void(0)" @onclick="NavigateToSignup">Sign up here</a></p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginModel loginModel = new LoginModel();
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            Console.WriteLine("Sending login request...");
+            var response = await Http.PostAsJsonAsync("api/auth/login", loginModel);
+
+            if (response.IsSuccessStatusCode)
+            {
+                // Extract and store the token (modify as needed for your use case)
+                var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+
+                if (result != null && !string.IsNullOrEmpty(result.Token))
+                {
+                    Console.WriteLine("Login successful. Token received.");
+                    // save token to local storage
+                    await LocalStorage.SetItemAsync("jwtToken", result.Token);
+                    Nav.NavigateTo("/todos");
+
+                  
+                }
+                else
+                {
+                    Console.WriteLine("Login successful, but no token was returned.");
+                }
+            }
+            else
+            {
+                var errorMessage = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"Error: {response.StatusCode}, {errorMessage}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"An error occurred: {ex.Message}");
+        }
+    }
+
+    private void NavigateToSignup()
+    {
+        Nav.NavigateTo("/signup");
+    }
+
+    public class LoginModel
+    {
+        public string Username { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+
+    public class LoginResponse
+    {
+        public string Token { get; set; } = string.Empty;
+    }
+}

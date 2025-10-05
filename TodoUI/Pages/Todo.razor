@@ -1,0 +1,169 @@
+﻿@page "/todos"
+@page "/"
+@using System.Text.Json.Serialization
+@inject HttpClient Http
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+@inject NavigationManager Navigation
+
+<h1 class="text-center">My To-Do List</h1>
+
+<div class="d-flex justify-content-between mb-3">
+    <a href="/add-todo" class="btn btn-primary">Add New To-Do</a>
+    <button class="btn btn-secondary" @onclick="Logout">Logout</button>
+</div>
+
+@if (isLoading)
+{
+    <p>Loading...</p>
+}
+else if (hasError)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+}
+else if (todoItems != null && todoItems.Any())
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th></th>
+                <th>Title</th>
+                <th>Description</th>
+                <th>IsCompleted</th>
+                <th></th>
+                
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var todo in todoItems)
+            {
+                <tr>
+                    <td>@todo.Id</td>
+                    <td>@todo.Title</td>
+                    <td>@todo.Description</td>
+                    <td>@(todo.IsCompleted ? "Completed" : "Pending")</td>
+                    <td>
+                        <a href="/details/@todo.Id" class="btn btn-info btn-sm">View</a>
+                        <a href="/edit-todo/@todo.Id" class="btn btn-warning btn-sm">Edit</a>
+                        <button class="btn btn-danger btn-sm" @onclick="() => DeleteTodoItem(todo.Id)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>No To-Do items found. Add a new one!</p>
+}
+
+@code {
+    private List<TodoItem> todoItems = new List<TodoItem>();
+    private bool isLoading = true;
+    private bool hasError = false;
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTodoItems();
+    }
+
+    private async Task LoadTodoItems()
+    {
+        isLoading = true;
+        hasError = false;
+        errorMessage = string.Empty;
+
+        try
+        {
+            // Retrieve the JWT token from local storage
+            var token = await LocalStorage.GetItemAsync<string>("jwtToken");
+
+            if (string.IsNullOrEmpty(token))
+            {
+                hasError = true;
+                errorMessage = "Authorization token is missing. Please login again.";
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+           
+
+            // Set the token in the Authorization header
+            Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+            // Fetch the To-Do items
+            todoItems = await Http.GetFromJsonAsync<List<TodoItem>>("api/todos");
+        }
+        catch (Exception ex)
+        {
+            hasError = true;
+            errorMessage = "Error fetching To-Do items: " + ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task DeleteTodoItem(int id)
+    {
+        try
+        {
+            // Retrieve the JWT token from local storage
+            var token = await LocalStorage.GetItemAsync<string>("jwtToken");
+
+            if (string.IsNullOrEmpty(token))
+            {
+                hasError = true;
+                errorMessage = "Authorization token is missing. Please login again.";
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            // Set the token in the Authorization header
+            Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+            // Make a DELETE request to the API
+            var response = await Http.DeleteAsync($"api/todos/{id}");
+
+            if (response.IsSuccessStatusCode)
+            {
+                // Reload the list after successful deletion
+                await LoadTodoItems();
+            }
+            else
+            {
+                hasError = true;
+                errorMessage = "Error deleting the To-Do item.";
+            }
+        }
+        catch (Exception ex)
+        {
+            hasError = true;
+            errorMessage = "Error deleting the To-Do item: " + ex.Message;
+        }
+    }
+
+    private async Task Logout()
+    {
+        try
+        {
+            await LocalStorage.RemoveItemAsync("jwtToken");
+            Navigation.NavigateTo("/login");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Error during logout: " + ex.Message;
+        }
+    }
+
+    public class TodoItem
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public bool IsCompleted { get; set; } = false;
+    }
+}
